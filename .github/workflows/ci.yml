@@ -1,0 +1,32 @@
+name: CI-CD
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [main]
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest --cov=app --cov-fail-under=70
+      - run: bandit -r app.py
+      - run: pip-audit -r requirements.txt
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v $PWD:/repo zricethezav/gitleaks:latest detect --source=/repo --verbose
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          severity: HIGH,CRITICAL
+          exit-code: '1'
