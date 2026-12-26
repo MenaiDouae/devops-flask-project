@@ -81,8 +81,6 @@ La disponibilité de l'application a été vérifiée après le rollback à trav
 
 La chronologie détaillée des événements et les horodatages validés seront complétés par l'équipe.
 
-
-
 ### 6.1 Observation de Prometheus (C – Tasnim)
 
 Les horaires ci-dessous sont lus sur les captures Prometheus prises sur le PC de référence ; l'horloge de ce PC est à l'heure locale (UTC+1). Seules les heures visibles sur une capture sont indiquées : les heures de saisie des commandes `stop` et `start` n'ont pas été relevées.
@@ -100,6 +98,43 @@ Les horaires ci-dessous sont lus sur les captures Prometheus prises sur le PC de
 Pendant la simulation, nous avons surveillé la requête `up{instance="app:5000"}` dans Prometheus, qui interroge l'application toutes les 5 secondes. Prometheus a détecté la première panne à 21:25 (`up = 0`), puis a constaté la récupération normale à 22:09 (`up = 1`). Il a ensuite détecté la deuxième interruption, volontaire, à 22:16, puis le retour de l'application à 22:36, cette fois avec le conteneur déployé par Terraform à partir de l'image v1.0.0. La première interruption observée a duré environ 44 minutes et la seconde environ 20 minutes. Après le rollback, les routes `/health` et `/about` répondaient en HTTP 200 (version 1.0.0), ce qui confirme que Prometheus retrouve bien l'application via l'alias réseau `app`.
 
 Limite et amélioration : les heures exactes de saisie des commandes `stop` et `start` n'ont pas été relevées, ce qui empêche de calculer précisément le délai de détection. Lors d'une prochaine simulation, il faudra noter l'heure de chaque commande, et réaliser l'arrêt de l'application et la surveillance sur la même machine afin d'avoir des horodatages cohérents.
+
+### 6.2 Gestion Docker, simulation des pannes et récupération de l'application (B – Douae)
+
+Docker Compose a été utilisé pour gérer le cycle de vie des conteneurs de l'application Flask et de Prometheus pendant la simulation.
+
+**Simulation des pannes**
+
+Deux interruptions volontaires de l'application Flask ont été effectuées afin de tester la détection des incidents par Prometheus.
+
+Lors de la première interruption, Prometheus a détecté l'indisponibilité de l'application à travers la métrique :
+
+`up{instance="app:5000"} = 0`
+
+Une deuxième interruption a été réalisée dans le cadre du scénario de rollback avec Terraform. Prometheus a de nouveau signalé l'indisponibilité de l'application (`up = 0`).
+
+**Récupération de l'application**
+
+Après la première panne, l'application a été redémarrée à l'aide de Docker Compose. Le conteneur Flask a retrouvé un état opérationnel et la route `/health` a répondu avec le statut HTTP 200 OK. Prometheus a confirmé le retour du service avec `up = 1`.
+
+Après le scénario de rollback et le nettoyage des ressources Terraform, l'application initiale a également été restaurée avec Docker Compose.
+
+**Vérifications effectuées**
+
+- État des conteneurs contrôlé avec `docker compose ps`.
+- Conteneur Flask opérationnel : `Up (healthy)`.
+- Route `/health` : HTTP 200 OK.
+- Disponibilité de l'application confirmée par Prometheus (`up = 1`).
+- Réseau Docker et conteneur Prometheus conservés après le nettoyage Terraform.
+
+**Difficultés rencontrées**
+
+La principale difficulté concernait la coordination entre la gestion des conteneurs Docker et la supervision Prometheus pendant les interruptions et les redémarrages.
+
+Il fallait également préserver le réseau Docker existant et garantir que l'application restaurée reste accessible via l'alias réseau `app`.
+
+Cette partie a permis de vérifier l'importance de Docker Compose pour gérer les conteneurs et restaurer l'application après une interruption.
+
 ### 6.3 Restauration Terraform et nettoyage (D – Aïcha)
 
 Pour préparer le rollback, le SHA associé à la release stable `v1.0.0` a été récupéré avec les commandes `git fetch --tags` et `git rev-list -n 1 v1.0.0`.
