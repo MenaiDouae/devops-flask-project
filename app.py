@@ -14,6 +14,15 @@ def health():
     return jsonify(status='ok')
 
 
+@app.route('/about')
+def about():
+    return jsonify(
+        project='DevOps Flask Project',
+        description='Application Flask avec CI/CD, Docker, Prometheus et Terraform',
+        version='1.0.0'
+    )
+
+
 @app.route('/tasks', methods=['GET'])
 def list_tasks():
     return jsonify(tasks)
