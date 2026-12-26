@@ -94,3 +94,20 @@ jobs:
           scan-ref: infra
           severity: HIGH,CRITICAL
           exit-code: '1'
+
+  deploy:
+    needs: [docker, terraform]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "TF_VAR_image=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> $GITHUB_ENV
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform init
+        working-directory: infra
+      - run: terraform apply -auto-approve
+        working-directory: infra
+      - run: sleep 5 && curl --fail http://localhost:8080/health
+      - if: always()
+        run: terraform destroy -auto-approve
+        working-directory: infra
