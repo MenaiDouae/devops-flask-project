@@ -80,3 +80,22 @@ La disponibilité de l'application a été vérifiée après le rollback à trav
 ## 6. Chronologie
 
 La chronologie détaillée des événements et les horodatages validés seront complétés par l'équipe.
+
+
+
+### 6.1 Observation de Prometheus (C – Tasnim)
+
+Les horaires ci-dessous sont lus sur les captures Prometheus prises sur le PC de référence ; l'horloge de ce PC est à l'heure locale (UTC+1). Seules les heures visibles sur une capture sont indiquées : les heures de saisie des commandes `stop` et `start` n'ont pas été relevées.
+
+| Heure | Événement | Valeur de `up` |
+|---|---|---|
+| 14:06 | État normal avant la simulation | 1 |
+| 21:25 | Première panne détectée par Prometheus | 0 |
+| 22:09 | Récupération normale constatée | 1 |
+| 22:16 | Deuxième arrêt, pour le rollback | 0 |
+| 22:33 | `/health` et `/about` en HTTP 200, version 1.0.0 | n/a |
+| 22:36 | Application restaurée par Terraform, vue par Prometheus | 1 |
+
+Pendant la simulation, nous avons surveillé la requête `up{instance="app:5000"}` dans Prometheus, qui interroge l'application toutes les 5 secondes. Prometheus a détecté la première panne à 21:25 (`up = 0`), puis a constaté la récupération normale à 22:09 (`up = 1`). Il a ensuite détecté la deuxième interruption, volontaire, à 22:16, puis le retour de l'application à 22:36, cette fois avec le conteneur déployé par Terraform à partir de l'image v1.0.0. La première interruption observée a duré environ 44 minutes et la seconde environ 20 minutes. Après le rollback, les routes `/health` et `/about` répondaient en HTTP 200 (version 1.0.0), ce qui confirme que Prometheus retrouve bien l'application via l'alias réseau `app`.
+
+Limite et amélioration : les heures exactes de saisie des commandes `stop` et `start` n'ont pas été relevées, ce qui empêche de calculer précisément le délai de détection. Lors d'une prochaine simulation, il faudra noter l'heure de chaque commande, et réaliser l'arrêt de l'application et la surveillance sur la même machine afin d'avoir des horodatages cohérents.
