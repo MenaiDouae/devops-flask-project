@@ -100,3 +100,24 @@ Les horaires ci-dessous sont lus sur les captures Prometheus prises sur le PC de
 Pendant la simulation, nous avons surveillé la requête `up{instance="app:5000"}` dans Prometheus, qui interroge l'application toutes les 5 secondes. Prometheus a détecté la première panne à 21:25 (`up = 0`), puis a constaté la récupération normale à 22:09 (`up = 1`). Il a ensuite détecté la deuxième interruption, volontaire, à 22:16, puis le retour de l'application à 22:36, cette fois avec le conteneur déployé par Terraform à partir de l'image v1.0.0. La première interruption observée a duré environ 44 minutes et la seconde environ 20 minutes. Après le rollback, les routes `/health` et `/about` répondaient en HTTP 200 (version 1.0.0), ce qui confirme que Prometheus retrouve bien l'application via l'alias réseau `app`.
 
 Limite et amélioration : les heures exactes de saisie des commandes `stop` et `start` n'ont pas été relevées, ce qui empêche de calculer précisément le délai de détection. Lors d'une prochaine simulation, il faudra noter l'heure de chaque commande, et réaliser l'arrêt de l'application et la surveillance sur la même machine afin d'avoir des horodatages cohérents.
+### 6.3 Restauration Terraform et nettoyage (D – Aïcha)
+
+Pour préparer le rollback, le SHA associé à la release stable `v1.0.0` a été récupéré avec les commandes `git fetch --tags` et `git rev-list -n 1 v1.0.0`.
+
+Le commit de référence est `809925d909abeae82bdba4c77bdf4e7378a6179a`. L'image Docker correspondante a été téléchargée depuis GitHub Container Registry (GHCR).
+
+Une difficulté de coordination a été identifiée : Terraform et Prometheus étaient initialement préparés sur des machines différentes. Afin de garantir la cohérence de la simulation, toutes les opérations ont ensuite été centralisées sur le PC du membre A.
+
+La configuration Terraform a été adaptée dans un dossier indépendant `p8-rollback` pour rejoindre le réseau existant `devops-flask-project_default`, utiliser l'alias réseau `app` et publier le port 5000 sans recréer le réseau ni arrêter Prometheus.
+
+Après la deuxième interruption constatée à 22:16, l'ancien conteneur Flask a été retiré de manière contrôlée. Les commandes `terraform validate` et `terraform plan` ont confirmé la validité de la configuration et la création prévue de deux ressources, sans modification ni destruction.
+
+Le déploiement avec `terraform apply` a créé les ressources `docker_image.app` et `docker_container.app`. Le conteneur `tp-devops-app-rollback` a permis de restaurer l'application à partir de la release stable.
+
+Les vérifications HTTP à 22:33 ont confirmé que les routes `/health` et `/about` répondaient en HTTP 200 et que la version retournée était `1.0.0`. À 22:36, Prometheus affichait de nouveau `up = 1`.
+
+Après validation, `terraform destroy` a supprimé les deux ressources Terraform. Le réseau Docker et Prometheus ont été conservés, avec le même identifiant de conteneur `388aa4c71ae9`. L'application initiale a été restaurée avec Docker Compose. La vérification finale à 23:02 a confirmé un HTTP 200 sur `/health` et `up = 1` dans Prometheus.
+
+Cette simulation a démontré l'intérêt de l'Infrastructure as Code pour réaliser un redéploiement reproductible à partir d'une version stable, tout en préservant le système de supervision.
+
+Comme amélioration, il est recommandé de standardiser le réseau de déploiement, de documenter la procédure de rollback et de relever les heures exactes de chaque commande afin de mesurer précisément les délais de restauration.
