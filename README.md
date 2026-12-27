@@ -151,3 +151,17 @@ Après chaque destruction, contrôler `terraform state list`, `docker ps -a --fi
 - Dans l'environnement d'exécution Codex, le plugin Terraform Docker a rencontré une erreur TLS interne lors de la connexion RPC. Les opérations Terraform ont été exécutées dans le terminal Windows fonctionnel, sans désactiver la vérification TLS.
 - Le hook pre-commit Ruff et Gitleaks a réussi.
 - La PR #28 a été intégrée dans `develop`, puis la PR #29 a été fusionnée dans `main`. Le workflow CI-CD #20 a réussi ses cinq jobs en deux minutes; le job `deploy` a pris 22 secondes. Son apply a créé trois ressources, le test de santé sur `localhost:8080` a réussi avec `{"status":"ok"}` (le log ne précise pas le code HTTP), puis Terraform a détruit les trois ressources gérées. L'image créée localement reste conservée par `keep_locally = true` jusqu'au nettoyage du runner; l'image GHCR n'est pas supprimée.
+
+## Commandes Docker
+
+Récupérer l'image publiée sur GHCR :
+
+```bash
+docker pull ghcr.io/menaidouae/devops-flask-project:latest
+```
+
+Lancer le conteneur, puis vérifier http://localhost:5000/health :
+
+```bash
+docker run --rm -p 5000:5000 ghcr.io/menaidouae/devops-flask-project:latest
+```
